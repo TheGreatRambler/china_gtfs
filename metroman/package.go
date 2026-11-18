@@ -446,6 +446,11 @@ func (s *MetromanServer) LoadCityInternal(zip_prefix string, payload []byte, cit
 
 	// Add every station on the route to its list
 	for _, holiday_record_line := range holiday_csv_lines {
+		// Skip blank lines (e.g. a trailing newline)
+		if len(holiday_record_line) < 8 {
+			continue
+		}
+
 		// Just 1 column
 		year, _ := strconv.ParseInt(holiday_record_line[0:4], 10, 0)
 		month, _ := strconv.ParseInt(holiday_record_line[4:6], 10, 0)
@@ -470,22 +475,28 @@ func (s *MetromanServer) LoadCityInternal(zip_prefix string, payload []byte, cit
 
 	// Add the schedules for each route
 	for _, schedule_record_line := range schedule_csv_lines {
+		if schedule_record_line == "" {
+			continue
+		}
+
 		schedule_record := strings.Split(schedule_record_line, "<,>")
 
-		schedule_bits := [7]int{}
-		for i, bit_str := range schedule_record[1:8] {
-			if bit_str[0] == '1' {
-				schedule_bits[i] = 1
-			} else {
-				schedule_bits[i] = 0
+		// Columns are not guaranteed to be filled in, an empty cell means 0
+		bit_at := func(idx int) int {
+			if idx < len(schedule_record) && strings.HasPrefix(schedule_record[idx], "1") {
+				return 1
 			}
+			return 0
 		}
 
-		// TODO whether weekdays-friday and friday are included is also specified
-		include_holidays := false
-		if schedule_record[9][0] == '1' {
-			include_holidays = true
+		schedule_bits := [7]int{}
+		for i := range schedule_bits {
+			schedule_bits[i] = bit_at(i + 1)
 		}
+
+		// Bits 1-7 are days of week, 8 is weekdays, 9 is the day before a holiday
+		// and 10 is public holidays (e.g. Shenzhen's "Week0" service is holidays only)
+		include_holidays := bit_at(10) == 1
 
 		schedule_def[schedule_record[0]] = &MetromanSchedule{
 			Code:       schedule_record[0],
@@ -1060,24 +1071,22 @@ func (s *MetromanServer) GenerateCalendarTXT(city_code string) (string, string, 
 	}
 
 	for _, schedule := range city.ScheduleDef {
-		any_day_of_week_set := schedule.DaysOfWeek[0] == 1 || schedule.DaysOfWeek[1] == 1 || schedule.DaysOfWeek[2] == 1 || schedule.DaysOfWeek[3] == 1 || schedule.DaysOfWeek[4] == 1 || schedule.DaysOfWeek[5] == 1 || schedule.DaysOfWeek[6] == 1
-
-		// A day of the week must be specified or this must have holidays set (as holidays must still reference a schedule)
-		if any_day_of_week_set || schedule.Holidays {
-			if err := cal_writer.Write([]string{
-				schedule.Code,
-				fmt.Sprintf("%d", schedule.DaysOfWeek[0]),
-				fmt.Sprintf("%d", schedule.DaysOfWeek[1]),
-				fmt.Sprintf("%d", schedule.DaysOfWeek[2]),
-				fmt.Sprintf("%d", schedule.DaysOfWeek[3]),
-				fmt.Sprintf("%d", schedule.DaysOfWeek[4]),
-				fmt.Sprintf("%d", schedule.DaysOfWeek[5]),
-				fmt.Sprintf("%d", schedule.DaysOfWeek[6]),
-				fmt.Sprintf("%04d%02d%02d", 2000, 1, 1),   // Day in the past
-				fmt.Sprintf("%04d%02d%02d", 9999, 12, 31), // Day in the future
-			}); err != nil {
-				return "", "", err
-			}
+		// Every schedule is written even if it has no regular days of week. Trips can
+		// reference a schedule that only runs on holidays (or only before holidays),
+		// and calendar_dates.txt must never reference a service missing from calendar.txt
+		if err := cal_writer.Write([]string{
+			schedule.Code,
+			fmt.Sprintf("%d", schedule.DaysOfWeek[0]),
+			fmt.Sprintf("%d", schedule.DaysOfWeek[1]),
+			fmt.Sprintf("%d", schedule.DaysOfWeek[2]),
+			fmt.Sprintf("%d", schedule.DaysOfWeek[3]),
+			fmt.Sprintf("%d", schedule.DaysOfWeek[4]),
+			fmt.Sprintf("%d", schedule.DaysOfWeek[5]),
+			fmt.Sprintf("%d", schedule.DaysOfWeek[6]),
+			fmt.Sprintf("%04d%02d%02d", 2000, 1, 1),   // Day in the past
+			fmt.Sprintf("%04d%02d%02d", 9999, 12, 31), // Day in the future
+		}); err != nil {
+			return "", "", err
 		}
 
 		date_action := 2 // Remove the date
