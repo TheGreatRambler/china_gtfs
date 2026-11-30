@@ -15,8 +15,19 @@ type ChinaGTFSServer struct {
 	BaiduServer    *baidu_client.BaiduServer
 }
 
+// CreateServer reads the current MetroMan v26 payload, falling back to the
+// legacy payload for cities that are no longer published there.
 func CreateServer() (*ChinaGTFSServer, error) {
-	metroman_server, err := metroman_client.CreateServer()
+	return createServer(metroman_client.CreateServer)
+}
+
+// CreateLegacyServer only reads the frozen pre-v26 MetroMan payload.
+func CreateLegacyServer() (*ChinaGTFSServer, error) {
+	return createServer(metroman_client.CreateLegacyServer)
+}
+
+func createServer(create_metroman func() (*metroman_client.MetromanServer, error)) (*ChinaGTFSServer, error) {
+	metroman_server, err := create_metroman()
 	if err != nil {
 		panic(err)
 	}
@@ -40,6 +51,11 @@ func (s *ChinaGTFSServer) MetromanLoadCity(city string) error {
 
 func (s *ChinaGTFSServer) MetromanGetCityVersion(city string) (string, error) {
 	return s.MetromanServer.GetCityVersion(city)
+}
+
+// MetromanAvailableCities lists all cities in the configured MetroMan payload.
+func (s *ChinaGTFSServer) MetromanAvailableCities() []string {
+	return s.MetromanServer.AvailableCities()
 }
 
 func addFileToZip(zip_writer *zip.Writer, filename string, contents []byte) error {

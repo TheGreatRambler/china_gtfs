@@ -25,7 +25,7 @@ baidu_id,metroman_code,chelaile_code,english_name,simplified_name
 261,nn,046,Nanning,南宁
 163,nc,022,Nanchang,南昌
 236,qd,009,Qingdao,青岛
-17,gx,n/a,Guangxi,广西
+,gx,,Kaohsiung,高雄
 119,dg,008,Dongguan,东莞
 150,sj,053,Shijiazhuang,石家庄
 194,xm,036,Xiamen,厦门
@@ -40,11 +40,10 @@ baidu_id,metroman_code,chelaile_code,english_name,simplified_name
 316,xz,057,Xuzhou,徐州
 2911,am,n/a,Macau,澳门
 321,hh,049,Hohhot,呼和浩特
-265,tc,056,Tangshan,唐山
+,tc,,Taichung,台中
 176,ty,020,Taiyuan,太原
 153,ly,101,Luoyang,洛阳
 129,wu,296,Wuhu,芜湖
 333,jh,187,Jinhua,金华
 161,nt,055,Nantong,南通
 276,tz,068,Taizhou,台州
-39,hh,563,Heihe,黑河

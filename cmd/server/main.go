@@ -21,7 +21,8 @@ func main() {
 	flag_load_all := flag.Bool("metroman-load-all", false, "Preload all cities (no server)")
 	flag_preload_with_server := flag.Bool("metroman-preload-all", false, "Preload cities before starting server")
 	flag_port := flag.String("port", "8080", "Port to listen on for the HTTP server")
-	flag_city_csv := flag.String("city-csv", "baidu_city_uid_to_city.csv", "Path to baidu_city_uid_to_city.csv")
+	flag_city_csv := flag.String("city-csv", "", "Optional CSV with metroman_code values to load instead of every available city")
+	flag_legacy := flag.Bool("metroman-legacy", false, "Read the frozen pre-v26 MetroMan payload instead of v26")
 	flag.Parse()
 
 	// -------------------------------------------------------
@@ -30,8 +31,8 @@ func main() {
 
 	if !*flag_server && !*flag_load_all {
 		fmt.Fprintf(os.Stderr, "Usage:\n")
-		fmt.Fprintf(os.Stderr, "  %s --server [--port=8080] [--metroman-preload-all]\n", filepath.Base(os.Args[0]))
-		fmt.Fprintf(os.Stderr, "  %s --metroman-load-all\n", filepath.Base(os.Args[0]))
+		fmt.Fprintf(os.Stderr, "  %s --server [--port=8080] [--metroman-preload-all] [--metroman-legacy]\n", filepath.Base(os.Args[0]))
+		fmt.Fprintf(os.Stderr, "  %s --metroman-load-all [--metroman-legacy] [--city-csv=path]\n", filepath.Base(os.Args[0]))
 		os.Exit(1)
 	}
 
@@ -40,23 +41,28 @@ func main() {
 		os.Exit(1)
 	}
 
+	create_metroman_server := china_gtfs.CreateServer
+	if *flag_legacy {
+		create_metroman_server = china_gtfs.CreateLegacyServer
+	}
+
 	// preload-only mode (do not run server)
 	if *flag_load_all {
-		china_gtfs_server, err := china_gtfs.CreateServer()
+		china_gtfs_server, err := create_metroman_server()
 		if err != nil {
 			log.Fatalf("Error creating GTFS server: %v", err)
 		}
 
 		generate_gtfs := makeGtfsGenerator(china_gtfs_server)
 
-		if err := metromanLoadAll(*flag_city_csv, generate_gtfs); err != nil {
+		if err := metromanLoadAll(*flag_city_csv, china_gtfs_server.MetromanAvailableCities(), generate_gtfs); err != nil {
 			log.Fatalf("Error preloading cities: %v", err)
 		}
 		return
 	}
 
 	// server mode (optional preload)
-	china_gtfs_server, err := china_gtfs.CreateServer()
+	china_gtfs_server, err := create_metroman_server()
 	if err != nil {
 		log.Fatalf("Error creating GTFS server: %v", err)
 	}
@@ -64,7 +70,7 @@ func main() {
 	generate_gtfs := makeGtfsGenerator(china_gtfs_server)
 
 	if *flag_preload_with_server {
-		if err := metromanLoadAll(*flag_city_csv, generate_gtfs); err != nil {
+		if err := metromanLoadAll(*flag_city_csv, china_gtfs_server.MetromanAvailableCities(), generate_gtfs); err != nil {
 			log.Fatalf("Error preloading cities: %v", err)
 		}
 	}
@@ -142,9 +148,31 @@ func startServer(generate_gtfs func(code string) ([]byte, error), port string) {
 }
 
 // -------------------------------------------------------
-// Preload cities from "baidu_city_uid_to_city.csv"
+// Preload every available city, or the metroman_code values from --city-csv
 // -------------------------------------------------------
-func metromanLoadAll(csv_path string, generate_gtfs func(code string) ([]byte, error)) error {
+func metromanLoadAll(csv_path string, cities []string, generate_gtfs func(code string) ([]byte, error)) error {
+	load_city := func(code string) {
+		log.Printf("Preloading %s...", code)
+
+		if _, err := generate_gtfs(code); err != nil {
+			log.Printf("Error loading %s: %v", code, err)
+		}
+	}
+
+	// Without a CSV, walk the MetroMan version index directly so new cities do
+	// not have to be present in baidu_city_uid_to_city.csv.
+	if csv_path == "" {
+		if len(cities) == 0 {
+			return fmt.Errorf("no cities available")
+		}
+		for _, code := range cities {
+			// Sleep a bit on every iteration as to not overload MetroMan
+			time.Sleep(time.Second * 1)
+			load_city(code)
+		}
+		return nil
+	}
+
 	f, err := os.Open(csv_path)
 	if err != nil {
 		return fmt.Errorf("opening CSV: %w", err)
@@ -188,11 +216,7 @@ func metromanLoadAll(csv_path string, generate_gtfs func(code string) ([]byte, e
 		}
 
 		code := record[metroman_idx]
-		log.Printf("Preloading %s...", code)
-
-		if _, err := generate_gtfs(code); err != nil {
-			log.Printf("Error loading %s: %v", code, err)
-		}
+		load_city(code)
 	}
 
 	return nil
