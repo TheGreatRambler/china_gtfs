@@ -4,3 +4,4 @@ use .
 
 use ./baidu
 use ./metroman
+use ./chelaile

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,6 +65,7 @@ type BaiduServer struct {
 	BaiduSubwayCities             BaiduSubwayCities
 	CityUIDMappings               []CityUIDMapping
 	CityUIDMappingsByMetromanCode map[string]CityUIDMapping
+	CityUIDMappingsByBaiduID      map[int]CityUIDMapping
 }
 
 func CreateServer() (*BaiduServer, error) {
@@ -96,6 +98,16 @@ func CreateServer() (*BaiduServer, error) {
 	s.CityUIDMappingsByMetromanCode = make(map[string]CityUIDMapping)
 	for _, mapping := range s.CityUIDMappings {
 		s.CityUIDMappingsByMetromanCode[mapping.MetromanCode] = mapping
+	}
+
+	// Baidu transit parts report the city as a numeric UID, so keep a lookup
+	// for those as well (non-numeric IDs are skipped)
+	s.CityUIDMappingsByBaiduID = make(map[int]CityUIDMapping)
+	for _, mapping := range s.CityUIDMappings {
+		baidu_id, err := strconv.Atoi(mapping.BaiduID)
+		if err == nil {
+			s.CityUIDMappingsByBaiduID[baidu_id] = mapping
+		}
 	}
 
 	return s, nil

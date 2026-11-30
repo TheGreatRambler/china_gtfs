@@ -6,13 +6,15 @@ import (
 	"os"
 	"path/filepath"
 
-	"tgrcode.com/baidu_client"
-	"tgrcode.com/metroman_client"
+	baidu_client "tgrcode.com/baidu_client"
+	chelaile_client "tgrcode.com/chelaile_client"
+	metroman_client "tgrcode.com/metroman_client"
 )
 
 type ChinaGTFSServer struct {
 	MetromanServer *metroman_client.MetromanServer
 	BaiduServer    *baidu_client.BaiduServer
+	ChelaileServer *chelaile_client.ChelaileServer
 }
 
 // CreateServer reads the current MetroMan v26 payload, falling back to the
@@ -37,11 +39,17 @@ func createServer(create_metroman func() (*metroman_client.MetromanServer, error
 		panic(err)
 	}
 
+	chelaile_server, err := chelaile_client.CreateServer()
+	if err != nil {
+		panic(err)
+	}
+
 	metroman_server.SetBaiduServer(baidu_server)
 
 	return &ChinaGTFSServer{
 		MetromanServer: metroman_server,
 		BaiduServer:    baidu_server,
+		ChelaileServer: chelaile_server,
 	}, nil
 }
 
