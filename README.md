@@ -2,7 +2,7 @@
 
 ![banner](./img/banner.png)
 
-GTFS feeds for various Chinese public transit agencies and modes, obtained from reverse engineering Chinese apps and implementing their file formats, routines, and network endpoints. Try querying 48 different Chinese cities and 7091 different metro stations on the transit routing app (powered by OpenTripPlanner) at [tgrcode.com/china_gtfs](https://tgrcode.com/china_gtfs). For example try Beijing Airport to the Forbidden City or Shanghai Dishui Lake to Hongqiao Airport.
+GTFS feeds for various Chinese public transit agencies and modes, obtained from reverse engineering Chinese apps and implementing their file formats, routines, and network endpoints. Try querying 48 different Chinese cities and 7091 different metro stations on the transit routing app (powered by OpenTripPlanner) at [tgrcode.com/china_gtfs](https://tgrcode.com/rout). For example try Beijing Airport to the Forbidden City or Shanghai Dishui Lake to Hongqiao Airport.
 
 # GTFS Files
 * agency.txt
